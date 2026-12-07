@@ -454,6 +454,17 @@ jobs:
           fi
           echo "REMOTE_BRANCH=$REMOTE_BRANCH" >> $GITHUB_ENV
 
+      # ==================== 集成 Hybrid Mount VFS provider ====================
+      # 将 provider 编进内核，避免外置 .ko 依赖未导出的 GKI VFS 符号。
+      - name: 集成 Hybrid Mount VFS provider
+        if: ${{ inputs.android_version == 'android14' && inputs.kernel_version == '6.1' }}
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
+            https://raw.githubusercontent.com/Hybrid-Mount/meta-hybrid_mount/dev/module/vfs/setup.sh | bash
+          echo "Hybrid Mount VFS provider source integrated"
+
       # ==================== 应用自定义内核补丁 ====================
       # 每个补丁文件可以包含多个 diff --git 文件段，整体检查和应用。
       - name: 按文件名前缀顺序应用自定义补丁
@@ -1415,6 +1426,11 @@ jobs:
           if [ "${{ inputs.disable_bakasu }}" != "true" ]; then
             echo "CONFIG_KSU=y" >> "$DEFCONFIG"
           fi
+
+          if [[ "${{ inputs.android_version }}-${{ inputs.kernel_version }}" == "android14-6.1" ]]; then
+            echo "CONFIG_HYBRIDMOUNT=y" >> "$DEFCONFIG"
+          fi
+
 
           CURRENT_SUB="${{ inputs.sub_level }}"
           if [[ ! "$CURRENT_SUB" =~ ^[0-9]+$ ]]; then
